@@ -518,3 +518,89 @@ fn missing_direct_path_selector_fails_instead_of_searching_cwd() {
 
     assert!(error.to_string().contains("does not exist"));
 }
+
+#[test]
+fn parent_dir_backup_root_restores_without_unsafe_paths() {
+    let tmp = tempdir().unwrap();
+    let project = tmp.path().join("project");
+    let scripts = project.join("scripts");
+    fs::create_dir_all(&scripts).unwrap();
+    fs::write(scripts.join("pack.sh"), b"#!/bin/sh\n").unwrap();
+    fs::write(project.join("README.md"), b"docs").unwrap();
+
+    let archive = tmp.path().join("backup.fsb");
+    create_backup(BackupRequest {
+        roots: vec![],
+        files: vec![],
+        dirs: vec![scripts.join("..").to_string_lossy().to_string()],
+        regexes: vec![],
+        exclude_files: vec![],
+        exclude_dirs: vec![],
+        exclude_regexes: vec![],
+        no_recursive: false,
+        to: archive.clone(),
+        compression_level: 1,
+        jobs: 1,
+        overwrite: false,
+        quiet: true,
+    })
+    .unwrap();
+
+    let restore_to = tmp.path().join("restore");
+    restore_archive(RestoreRequest {
+        archive,
+        to: restore_to.clone(),
+        overwrite: false,
+        quiet: true,
+    })
+    .unwrap();
+
+    assert_eq!(
+        fs::read(restore_to.join("project").join("README.md")).unwrap(),
+        b"docs"
+    );
+    assert_eq!(
+        fs::read(restore_to.join("project").join("scripts").join("pack.sh")).unwrap(),
+        b"#!/bin/sh\n"
+    );
+}
+
+#[test]
+fn archive_paths_never_contain_dot_segments() {
+    assert_eq!(
+        normalize_archive_path(Path::new("../source/./file.txt")),
+        "source/file.txt"
+    );
+    assert_eq!(normalize_archive_path(Path::new("..")), "");
+}
+
+#[test]
+fn parent_dir_root_uses_the_resolved_directory_name() {
+    let tmp = tempdir().unwrap();
+    let project = tmp.path().join("project");
+    fs::create_dir_all(project.join("scripts")).unwrap();
+
+    assert_eq!(
+        file_name_or_root_path(&project.join("scripts").join("..")).unwrap(),
+        "project"
+    );
+    assert_eq!(file_name_or_root_path(&project.join(".")).unwrap(), "project");
+}
+
+#[test]
+fn restore_paths_keep_parent_components_inside_destination() {
+    let root = Path::new("restore-root");
+
+    assert_eq!(
+        safe_restore_path(root, "../project/a.txt").unwrap(),
+        Some(root.join("project").join("a.txt"))
+    );
+    assert_eq!(safe_restore_path(root, "..").unwrap(), None);
+    assert!(safe_restore_path(root, "/etc/passwd").is_err());
+}
+
+#[test]
+fn quit_is_red_only_when_selected() {
+    assert_eq!(navigation_item_color("Quit", true), Some(ANSI_BRIGHT_RED));
+    assert_eq!(navigation_item_color("Quit", false), None);
+}

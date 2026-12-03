@@ -299,19 +299,49 @@ fn file_name_or_root(raw: &str) -> Result<String> {
 }
 
 fn file_name_or_root_path(path: &Path) -> Result<String> {
-    let name = path
-        .file_name()
-        .or_else(|| {
-            path.components()
-                .next_back()
-                .map(|component| component.as_os_str())
-        })
-        .context("could not determine archive name for path")?;
-    let value = normalize_archive_path(Path::new(name));
-    if value.is_empty() {
-        bail!("could not determine archive name for {}", path.display());
+    if let Some(value) = resolved_leaf_name(path) {
+        return Ok(value);
     }
-    Ok(value)
+    bail!("could not determine archive name for {}", path.display());
+}
+
+fn resolved_leaf_name(path: &Path) -> Option<String> {
+    if let Some(name) = path.file_name() {
+        let value = normalize_archive_path(Path::new(name));
+        if !value.is_empty() {
+            return Some(value);
+        }
+    }
+
+    if let Ok(canonical) = fs::canonicalize(path) {
+        if let Some(name) = canonical.file_name() {
+            let value = normalize_archive_path(Path::new(name));
+            if !value.is_empty() {
+                return Some(value);
+            }
+        }
+    }
+
+    lexical_leaf_name(path)
+}
+
+fn lexical_leaf_name(path: &Path) -> Option<String> {
+    use std::path::Component;
+
+    let mut parts: Vec<String> = Vec::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(part) => parts.push(part.to_string_lossy().into_owned()),
+            Component::ParentDir => {
+                parts.pop();
+            }
+            Component::CurDir | Component::RootDir | Component::Prefix(_) => {}
+        }
+    }
+    parts
+        .pop()
+        .map(|name| normalize_archive_path(Path::new(&name)))
+        .filter(|name| !name.is_empty())
 }
 
 fn deduplicate_walk_roots(roots: Vec<WalkRoot>) -> Vec<WalkRoot> {

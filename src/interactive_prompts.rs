@@ -56,7 +56,6 @@ fn navigation_item_color(item: &str, active: bool) -> Option<&'static str> {
         ("Back" | "Clear screen", true) => Some(ANSI_BRIGHT_YELLOW),
         ("Back" | "Clear screen", false) => Some(ANSI_YELLOW),
         ("Quit", true) => Some(ANSI_BRIGHT_RED),
-        ("Quit", false) => Some(ANSI_RED),
         _ => None,
     }
 }

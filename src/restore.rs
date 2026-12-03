@@ -63,7 +63,9 @@ pub fn restore_archive(request: RestoreRequest) -> Result<RestoreStats> {
                     &json,
                     require_archive_source_os(&archive_source_os)?,
                 )?;
-                let target = safe_restore_path(&request.to, &meta.path)?;
+                let Some(target) = safe_restore_path(&request.to, &meta.path)? else {
+                    continue;
+                };
                 if !request.quiet {
                     print_padded_stderr(v_concat!("Restore Dir {}", target.display()));
                 }
@@ -78,7 +80,9 @@ pub fn restore_archive(request: RestoreRequest) -> Result<RestoreStats> {
                     &json,
                     require_archive_source_os(&archive_source_os)?,
                 )?;
-                let target = safe_restore_path(&request.to, &record.meta.path)?;
+                let Some(target) = safe_restore_path(&request.to, &record.meta.path)? else {
+                    continue;
+                };
                 create_parent_dir(&target)?;
                 prepare_restore_target(&target, request.overwrite)?;
                 if !request.quiet {
@@ -97,7 +101,9 @@ pub fn restore_archive(request: RestoreRequest) -> Result<RestoreStats> {
                     &json,
                     require_archive_source_os(&archive_source_os)?,
                 )?;
-                let target = safe_restore_path(&request.to, &record.meta.path)?;
+                let Some(target) = safe_restore_path(&request.to, &record.meta.path)? else {
+                    continue;
+                };
                 create_parent_dir(&target)?;
                 prepare_restore_target(&target, request.overwrite)?;
                 if !request.quiet {
@@ -128,7 +134,9 @@ pub fn restore_archive(request: RestoreRequest) -> Result<RestoreStats> {
                     &json,
                     require_archive_source_os(&archive_source_os)?,
                 )?;
-                let target = safe_restore_path(&request.to, &record.meta.path)?;
+                let Some(target) = safe_restore_path(&request.to, &record.meta.path)? else {
+                    continue;
+                };
                 create_parent_dir(&target)?;
                 prepare_restore_target(&target, request.overwrite)?;
                 let original = restored_by_hash.get(&record.hash).with_context(|| {

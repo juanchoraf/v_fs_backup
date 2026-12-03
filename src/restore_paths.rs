@@ -24,20 +24,38 @@ fn ensure_fsb_extension(path: &Path) -> PathBuf {
     PathBuf::from(path)
 }
 
-fn safe_restore_path(root: &Path, archive_path: &str) -> Result<PathBuf> {
-    let archive_path = archive_path.replace('\\', "/");
-    if archive_path.is_empty()
-        || archive_path.starts_with('/')
-        || archive_path.contains('\0')
-        || archive_path
-            .split('/')
-            .any(|part| part.is_empty() || part == "." || part == "..")
-    {
+fn safe_restore_path(root: &Path, archive_path: &str) -> Result<Option<PathBuf>> {
+    let normalized = archive_path.replace('\\', "/");
+    if normalized.is_empty() || normalized.starts_with('/') || normalized.contains('\0') {
         bail!("unsafe archive path: {archive_path:?}");
     }
-    Ok(archive_path
-        .split('/')
-        .fold(root.to_path_buf(), |path, part| path.join(part)))
+
+    let mut parts: Vec<&str> = Vec::new();
+    for part in normalized.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+
+    if parts.is_empty() {
+        return Ok(None);
+    }
+
+    let mut target = root.to_path_buf();
+    for part in parts {
+        let mut components = Path::new(part).components();
+        if !matches!(components.next(), Some(std::path::Component::Normal(_)))
+            || components.next().is_some()
+        {
+            bail!("unsafe archive path: {archive_path:?}");
+        }
+        target.push(part);
+    }
+    Ok(Some(target))
 }
 
 fn create_parent_dir(path: &Path) -> Result<()> {

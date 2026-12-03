@@ -10,10 +10,18 @@ fn archive_path_for(start: &Path, prefix: Option<&str>, path: &Path) -> Option<S
 }
 
 fn normalize_archive_path(path: &Path) -> String {
-    normalize_path_lossy(path)
-        .trim_start_matches("./")
-        .trim_matches('/')
-        .to_string()
+    let text = normalize_path_lossy(path);
+    let mut parts: Vec<&str> = Vec::new();
+    for part in text.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+    parts.join("/")
 }
 
 fn normalize_path_lossy(path: &Path) -> String {
